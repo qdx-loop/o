@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        dark: '#1E293B',
+                        light: '#F8FAFC',
+                        accent: '#8B5CF6'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .scrollbar-hide {
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .chat-bubble-left {
+                border-radius: 0.75rem 0.75rem 0.75rem 0;
+            }
+            .chat-bubble-right {
+                border-radius: 0.75rem 0.75rem 0 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans text-gray-800">
+    <!-- 登录界面 -->
+    <div id="login-screen" class="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 p-4">
+        <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md transform transition-all">
+            <div class="text-center mb-8">
+                <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-primary mb-2">聊天室</h1>
+                <p class="text-gray-500">请输入您的名称加入聊天</p>
+            </div>
+            
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700 mb-1">用户名</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">
+                            <i class="fa fa-user"></i>
+                        </span>
+                        <input 
+                            type="text" 
+                            id="username" 
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none"
+                            placeholder="请输入您的名称"
+                            required
+                        >
+                    </div>
+                </div>
+                
+                <button 
+                    type="submit" 
+                    class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2.5 px-4 rounded-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+                >
+                    <span>进入聊天室</span>
+                    <i class="fa fa-arrow-right"></i>
+                </button>
+            </form>
+            
+            <div class="mt-6 text-center text-sm text-gray-500">
+                <p>名称前加 <span class="font-semibold text-accent">19qdxmtyjya!</span> 将成为管理员</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 聊天室主界面 -->
+    <div id="chat-app" class="hidden flex flex-col h-screen">
+        <!-- 顶部导航栏 -->
+        <header class="bg-white shadow-sm py-3 px-4 md:px-6 flex items-center justify-between z-10">
+            <div class="flex items-center gap-3">
+                <h1 class="text-xl font-bold text-primary flex items-center gap-2">
+                    <i class="fa fa-comments"></i>
+                    <span>聊天室</span>
+                </h1>
+                <span id="current-room-display" class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full hidden md:inline-block"></span>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <button id="create-room-btn" class="hidden md:flex items-center gap-1 text-sm bg-green-100 hover:bg-green-200 text-green-700 px-3 py-1.5 rounded-lg transition-colors">
+                    <i class="fa fa-plus-circle"></i>
+                    <span>创建房间</span>
+                </button>
+                
+                <div class="relative group">
+                    <button id="user-menu-btn" class="flex items-center gap-2 focus:outline-none">
+                        <img src="https://picsum.photos/seed/user/40/40" alt="用户头像" class="w-8 h-8 rounded-full object-cover border-2 border-primary">
+                        <span id="user-display-name" class="hidden md:inline-block font-medium"></span>
+                        <i class="fa fa-chevron-down text-xs text-gray-500"></i>
+                    </button>
+                    
+                    <div id="user-menu" class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50 hidden group-hover:block">
+                        <button id="logout-btn" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2">
+                            <i class="fa fa-sign-out text-gray-500"></i>
+                            <span>退出登录</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <div class="flex flex-1 overflow-hidden">
+            <!-- 侧边栏 - 房间和用户列表 -->
+            <aside class="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex">
+                <!-- 房间列表 -->
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-semibold text-gray-700">房间列表</h2>
+                        <button id="mobile-create-room-btn" class="md:hidden text-primary hover:text-primary/80">
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="room-search" 
+                            placeholder="搜索房间..." 
+                            class="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary focus:border-primary outline-none"
+                        >
+                        <i class="fa fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+                    </div>
+                    
+                    <div id="rooms-list" class="mt-3 max-h-[200px] overflow-y-auto scrollbar-hide space-y-1">
+                        <!-- 房间列表将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 当前房间用户列表 -->
+                <div class="flex-1 p-4 overflow-y-auto scrollbar-hide">
+                    <h2 class="font-semibold text-gray-700 mb-3 flex items-center gap-1">
+                        <i class="fa fa-users text-gray-500"></i>
+                        <span>当前房间成员</span>
+                        <span id="user-count" class="text-xs bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded-full ml-1"></span>
+                    </h2>
+                    
+                    <div id="users-list" class="space-y-1.5">
+                        <!-- 用户列表将通过JS动态生成 -->
+                    </div>
+                </div>
+            </aside>
+            
+            <!-- 主聊天区域 -->
+            <main class="flex-1 flex flex-col bg-gray-50 overflow-hidden">
+                <!-- 聊天消息区域 -->
+                <div id="messages-container" class="flex-1 p-4 md:p-6 overflow-y-auto scrollbar-hide space-y-6">
+                    <div id="messages-list" class="space-y-4">
+                        <!-- 消息将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 消息输入区域 -->
+                <div class="border-t border-gray-200 p-4 bg-white">
+                    <form id="message-form" class="flex gap-2">
+                        <button 
+                            type="button" 
+                            id="attachment-btn" 
+                            class="text-gray-500 hover:text-primary p-2 rounded-full hover:bg-gray-100 transition-colors"
+                        >
+                            <i class="fa fa-paperclip"></i>
+                        </button>
+                        
+                        <div class="flex-1 relative">
+                            <textarea 
+                                id="message-input" 
+                                placeholder="输入消息..." 
+                                class="w-full pl-3 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none resize-none"
+                                rows="1"
+                            ></textarea>
+                        </div>
+                        
+                        <button 
+                            type="submit" 
+                            class="bg-primary hover:bg-primary/90 text-white p-2.5 rounded-lg transition-colors"
+                        >
+                            <i class="fa fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </main>
+            
+            <!-- 私聊侧边栏 -->
+            <aside id="private-chat-sidebar" class="w-72 bg-white border-l border-gray-200 flex flex-col hidden">
+                <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                    <h2 id="private-chat-username" class="font-semibold text-gray-700"></h2>
+                    <button id="close-private-chat" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times"></i>
+                    </button>
+                </div>
+                
+                <div id="private-messages-container" class="flex-1 p-4 overflow-y-auto scrollbar-hide space-y-4">
+                    <div id="private-messages-list" class="space-y-3">
+                        <!-- 私聊消息将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="border-t border-gray-200 p-4 bg-white">
+                    <form id="private-message-form" class="flex gap-2">
+                        <div class="flex-1">
+                            <textarea 
+                                id="private-message-input" 
+                                placeholder="输入私聊消息..." 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none resize-none"
+                                rows="1"
+                            ></textarea>
+                        </div>
+                        
+                        <button 
+                            type="submit" 
+                            class="bg-accent hover:bg-accent/90 text-white p-2 rounded-lg transition-colors"
+                        >
+                            <i class="fa fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </aside>
+        </div>
+        
+        <!-- 移动端底部导航 -->
+        <nav class="md:hidden bg-white border-t border-gray-200 py-2 px-4 flex justify-around">
+            <button id="mobile-rooms-btn" class="flex flex-col items-center text-primary">
+                <i class="fa fa-th-large text-lg"></i>
+                <span class="text-xs mt-1">房间</span>
+            </button>
+            <button id="mobile-users-btn" class="flex flex-col items-center text-gray-500">
+                <i class="fa fa-users text-lg"></i>
+                <span class="text-xs mt-1">成员</span>
+            </button>
+            <button id="mobile-settings-btn" class="flex flex-col items-center text-gray-500">
+                <i class="fa fa-cog text-lg"></i>
+                <span class="text-xs mt-1">设置</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- 创建房间模态框 -->
+    <div id="create-room-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md transform transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-800">创建新房间</h3>
+                <button id="close-create-room-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            
+            <form id="create-room-form" class="space-y-4">
+                <div>
+                    <label for="room-name" class="block text-sm font-medium text-gray-700 mb-1">房间名称</label>
+                    <input 
+                        type="text" 
+                        id="room-name" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none"
+                        placeholder="输入房间名称"
+                        required
+                    >
+                </div>
+                
+                <div>
+                    <label for="room-description" class="block text-sm font-medium text-gray-700 mb-1">房间描述（可选）</label>
+                    <textarea 
+                        id="room-description" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none resize-none"
+                        placeholder="输入房间描述"
+                        rows="2"
+                    ></textarea>
+                </div>
+                
+                <div class="pt-2">
+                    <button 
+                        type="submit" 
+                        class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg transition-all"
+                    >
+                        创建房间
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 用户操作菜单 -->
+    <div id="user-actions-menu" class="fixed z-50 hidden bg-white rounded-lg shadow-lg py-1 w-48">
+        <button class="private-chat-btn w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2">
+            <i class="fa fa-envelope text-gray-500"></i>
+            <span>私聊</span>
+        </button>
+        <button class="mute-user-btn w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2 hidden">
+            <i class="fa fa-volume-off text-gray-500"></i>
+            <span>禁言</span>
+        </button>
+        <button class="unmute-user-btn w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2 hidden">
+            <i class="fa fa-volume-up text-gray-500"></i>
+            <span>解除禁言</span>
+        </button>
+        <button class="kick-user-btn w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2 hidden">
+            <i class="fa fa-ban"></i>
+            <span>踢出房间</span>
+        </button>
+    </div>
+
+    <!-- 通知提示 -->
+    <div id="notification" class="fixed bottom-4 right-4 bg-dark text-white px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50 max-w-xs">
+        <i id="notification-icon" class="fa fa-info-circle text-primary"></i>
+        <p id="notification-message" class="text-sm"></p>
+    </div>
+
+    <script src="/js/main.js"></script>
+</body>
+</html>
